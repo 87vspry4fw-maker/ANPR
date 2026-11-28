@@ -33,14 +33,6 @@ Password_hash = "pbkdf2:sha256:1000000$mozSeLmAFHPr9Dp3$2f356340a657a8f0b911428b
 
 db = CarParkDB(str(BaseDir / "ANPR.db"))
 
-def login_required(view):
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not session.get("logged_in"):
-            return redirect(url_for("login"))
-        return view(*args, **kwargs)
-    return wrapped
-
 def _normalise(plate):
     return plate.replace(" ", "").upper()
 
@@ -90,13 +82,15 @@ def logout():
 
 
 @app.route("/")
-@login_required
 def index():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
     return render_template("index.html")
 
 @app.route("/predict", methods=["POST"])
-@login_required
 def predict():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
     file = request.files.get("image")
     if not file or file.filename == "":
         flash("Please choose an image first.")
@@ -134,16 +128,18 @@ def predict():
     return redirect(url_for("result", plate=plate))
 
 @app.route("/result")
-@login_required
 def result():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
     plate = _normalise(request.args.get("plate", ""))
     if not plate:
         return redirect(url_for("index"))
     return render_template("result.html", plate=plate, is_banned=db.is_banned(plate))
 
 @app.route("/details/<plate>")
-@login_required
 def details(plate):
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
     plate = _normalise(plate)
     record = db.get_details(plate)
     if not record:
@@ -152,8 +148,10 @@ def details(plate):
     return render_template("details.html", plate=plate, record=record, history=db.get_history(plate))
 
 @app.route("/ban/<plate>", methods=["GET", "POST"])
-@login_required
 def ban(plate):
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    
     plate = _normalise(plate)
     record = db.get_details(plate)
     # "known" = system already has this student's name and ID from a previous ban
@@ -181,8 +179,10 @@ def ban(plate):
     return redirect(url_for("details", plate=plate))
 
 @app.route("/unban/<plate>", methods=["POST"])
-@login_required
 def unban(plate):
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    
     plate = _normalise(plate)
     if not db.get_details(plate):
         flash(f"No record found for plate '{plate}'.")
@@ -192,20 +192,25 @@ def unban(plate):
     return redirect(url_for("details", plate=plate))
 
 @app.route("/history")
-@login_required
 def history():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    
     return render_template("history.html", events=db.recent_events(limit=50))
 
 
 @app.route("/vehicles")
-@login_required
-def vehicles():    
+def vehicles():   
+    if not session.get("logged_in"):
+        return redirect(url_for("login")) 
+    
     return render_template("vehicles.html", vehicle=db.get_vehicle_details())
 
 @app.route("/add_vehicle", methods=["GET", "POST"])
-@login_required
 def add_vehicle():
-
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    
     if request.method == "GET":
         return render_template("add_vehicle.html")
 
@@ -232,3 +237,4 @@ def add_vehicle():
 
 if __name__ == "__main__":
     app.run(debug=True, port=8000)
+    
