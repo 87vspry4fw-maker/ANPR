@@ -12,8 +12,6 @@ from flask import ( Flask,
 
 from werkzeug.utils import secure_filename
 from werkzeug.security import check_password_hash
-from functools import wraps
-
 
 from prediction import PredictPlate
 from database import CarParkDB
@@ -237,4 +235,3 @@ def add_vehicle():
 
 if __name__ == "__main__":
     app.run(debug=True, port=8000)
-    
