@@ -26,16 +26,25 @@ class CarParkDB:
         conn = self._get_connection()
         with conn:
             conn.execute("""
+                            CREATE TABLE IF NOT EXISTS students (
+                                student_id INTEGER PRIMARY KEY,
+                                student_first_name TEXT NOT NULL,
+                                student_last_name TEXT NOT NULL
+                            )
+                        """)
+            conn.execute("""
                 CREATE TABLE IF NOT EXISTS vehicles (
                     plate TEXT PRIMARY KEY,
                     is_banned INTEGER NOT NULL DEFAULT 0,
                     student_id INTEGER,
                     reason TEXT,
-                    updated_at TEXT
+                    updated_at TEXT,
+                    FOREIGN KEY (student_id) REFERENCES students(student_id)
                 )
             """)
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS ban_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
                     plate TEXT NOT NULL,
                     action TEXT NOT NULL,   -- 'ban' or 'unban'
                     reason TEXT,
@@ -44,14 +53,8 @@ class CarParkDB:
                 )
             """)
             conn.execute("""
-                CREATE TABLE IF NOT EXISTS students (
-                    student_id INTEGER PRIMARY KEY,
-                    student_first_name TEXT NOT NULL,
-                    student_last_name TEXT NOT NULL
-                )
-            """)
-            conn.execute("""
                 CREATE TABLE IF NOT EXISTS actions (
+                    action_id INTEGER PRIMARY KEY AUTOINCREMENT,
                     plate TEXT NOT NULL,
                     action TEXT NOT NULL,
                     timestamp TEXT NOT NULL
@@ -67,7 +70,7 @@ class CarParkDB:
         conn.close()
         return bool(row and row["is_banned"])
 
-    def ban(self, plate, reason, student_first_name=None, student_last_name=None, student_id=None):
+    def ban(self, plate, reason, student_first_name, student_last_name, student_id):
         plate = self._normalise(plate)
         now = self._now()
         conn = self._get_connection()
@@ -84,8 +87,9 @@ class CarParkDB:
                 VALUES (?, 1, ?, ?, ?)
                 ON CONFLICT(plate) DO UPDATE SET
                     is_banned = 1,
-                    reason = ?,
-                    updated_at = ?
+                    student_id = excluded.student_id,
+                    reason = excluded.reason,
+                    updated_at = excluded.updated_at
             """, (plate, student_id, reason, now, reason, now))
             conn.execute("""
                 INSERT INTO ban_events (plate, action, reason, timestamp)
@@ -99,7 +103,7 @@ class CarParkDB:
         conn = self._get_connection()
         with conn:
             conn.execute("""
-                UPDATE vehicles SET is_banned = 0, updated_at = ?
+                UPDATE vehicles SET is_banned = 0, reason = NULL, updated_at = ?
                 WHERE plate = ?
             """, (now, plate))
             conn.execute("""
@@ -113,6 +117,9 @@ class CarParkDB:
         now = self._now()
         conn = self._get_connection()
         with conn:
+            existing = conn.execute("""
+                SELECT plate FROM vehicles WHERE plate = ?
+            """, (plate,)).fetchone()
             conn.execute("""
                 INSERT INTO students (student_id, student_first_name, student_last_name)
                 VALUES (?, ?, ?)
@@ -127,10 +134,16 @@ class CarParkDB:
                     student_id = excluded.student_id,
                     updated_at = excluded.updated_at
             """, (plate, student_id, now))
+
+            if existing:
+                action = "Update Vehicle"
+            else:
+                action = "Add Vehicle"
+
             conn.execute("""
                 INSERT INTO actions (plate, action, timestamp)
-                VALUES (?, 'Adding Vehicle', ?)
-            """, (plate, now))
+                VALUES (?, ?, ?)
+            """, (plate, action, now))
         conn.close()
 
     def add_upload_action(self, plate):
@@ -148,7 +161,7 @@ class CarParkDB:
         conn = self._get_connection()
         plate = self._normalise(plate)
         row = conn.execute("""
-            SELECT *
+            SELECT vehicles.plate, vehicles.is_banned, vehicles.student_id, vehicles.reason, vehicles.updated_at, students.student_first_name, students.student_last_name
             FROM vehicles
             LEFT JOIN students ON vehicles.student_id = students.student_id
             WHERE vehicles.plate = ?
