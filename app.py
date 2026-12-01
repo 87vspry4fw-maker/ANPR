@@ -47,9 +47,9 @@ def enforce_idle_timeout():
 @app.template_filter("format_plate")
 def format_plate(plate):
     plate = plate or ""
-    if len(plate) == 7:            # standard UK plate: AB12 CDE
+    if len(plate) == 7:            #Standard UK plate: AB12 CDE
         return plate[:4] + " " + plate[4:]
-    return plate                   # leave odd-length reads untouched
+    return plate                   #Leave odd-length reads untouched
 
 @app.template_filter("format_time")
 def format_time(value):
@@ -58,8 +58,8 @@ def format_time(value):
     try:
         dt = datetime.fromisoformat(value)
     except (ValueError, TypeError):
-        return value                      # if it's not a date, leave it alone
-    return dt.strftime("%d/%m/%Y, %H:%M")  # e.g. 22/06/2026, 17:30
+        return value                      #If it's not a date, leave it alone
+    return dt.strftime("%d/%m/%Y, %H:%M")  #Looks like: 22/06/2026, 17:30
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -123,6 +123,8 @@ def predict():
 
     os.remove(save_path)
 
+    db.add_upload_action(plate)
+
     return redirect(url_for("result", plate=plate))
 
 @app.route("/result")
@@ -153,7 +155,7 @@ def ban(plate):
     plate = _normalise(plate)
     record = db.get_details(plate)
     # "known" = system already has this student's name and ID from a previous ban
-    known = bool(record and record["student_name"] and record["student_id"])
+    known = bool(record and record["student_first_name"] and record["student_last_name"] and record["student_id"])
 
     if request.method == "GET":
         return render_template("ban.html", plate=plate, record=record, known=known)
@@ -164,14 +166,15 @@ def ban(plate):
         if not reason:
             flash("A reason is required to ban a vehicle.")
             return redirect(url_for("ban", plate=plate))
-        db.ban(plate, reason)            # ON CONFLICT keeps the existing name/ID
+        db.ban(plate, reason, record["student_first_name"], record["student_last_name"], record["student_id"])            # ON CONFLICT keeps the existing name/ID
     else:
-        student_name = request.form.get("student_name", "").strip()
-        student_id = request.form.get("student_id", "").strip()
-        if not reason or not student_name or not student_id:
+        student_first_name = request.form.get("student_first_name", "").strip()
+        student_last_name = request.form.get("student_last_name", "").strip()
+        student_id = int(request.form.get("student_id", "").strip())
+        if not reason or not student_first_name or not student_last_name or not student_id:
             flash("All fields are required to ban a vehicle.")
             return redirect(url_for("ban", plate=plate))
-        db.ban(plate, reason, student_name, student_id)
+        db.ban(plate, reason, student_first_name, student_last_name, student_id)
 
     flash(f"{plate} has been banned.")
     return redirect(url_for("details", plate=plate))
@@ -213,22 +216,23 @@ def add_vehicle():
         return render_template("add_vehicle.html")
 
     plate = request.form.get("plate", "").strip()
-    student_name = request.form.get("student_name", "").strip()
-    student_id = request.form.get("student_id", "").strip()
+    student_first_name = request.form.get("student_first_name", "").strip()
+    student_last_name = request.form.get("student_last_name", "").strip()
+    student_id = int(request.form.get("student_id", "").strip())
 
-    if not plate or not student_name or not student_id:
+    if not plate or not student_first_name or not student_last_name or not student_id:
         flash("All fields are required to add a vehicle.")
         return redirect(url_for("add_vehicle"))
 
     plate = _normalise(plate)
     record = db.get_details(plate)
-    known = bool(record and record["plate"] and record["student_name"] and record["student_id"])
+    known = bool(record and record["plate"] and record["student_first_name"] and record["student_last_name"] and record["student_id"])
 
     if known:
         flash(f"Vehicle with plate '{plate}' already exists in the system.")
         return redirect(url_for("vehicles"))
 
-    db.add_vehicle(plate, student_name, student_id)
+    db.add_vehicle(plate,  student_id, student_first_name, student_last_name)
     flash(f"Vehicle added: {plate}")
     return redirect(url_for("vehicles"))
 

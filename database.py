@@ -29,7 +29,6 @@ class CarParkDB:
                 CREATE TABLE IF NOT EXISTS vehicles (
                     plate TEXT PRIMARY KEY,
                     is_banned INTEGER NOT NULL DEFAULT 0,
-                    student_name TEXT,
                     student_id INTEGER,
                     reason TEXT,
                     updated_at TEXT
@@ -44,6 +43,20 @@ class CarParkDB:
                     FOREIGN KEY (plate) REFERENCES vehicles(plate)
                 )
             """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS students (
+                    student_id INTEGER PRIMARY KEY,
+                    student_first_name TEXT NOT NULL,
+                    student_last_name TEXT NOT NULL
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS actions (
+                    plate TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    timestamp TEXT NOT NULL
+                )
+            """)
         conn.close()
 
     #Operations
@@ -54,19 +67,26 @@ class CarParkDB:
         conn.close()
         return bool(row and row["is_banned"])
 
-    def ban(self, plate, reason, student_name=None, student_id=None):
+    def ban(self, plate, reason, student_first_name=None, student_last_name=None, student_id=None):
         plate = self._normalise(plate)
         now = self._now()
         conn = self._get_connection()
         with conn:
             conn.execute("""
-                INSERT INTO vehicles (plate, is_banned, student_name, student_id, reason, updated_at)
-                VALUES (?, 1, ?, ?, ?, ?)
+                INSERT INTO students (student_id, student_first_name, student_last_name)
+                VALUES (?, ?, ?)
+                ON CONFLICT(student_id) DO UPDATE SET
+                    student_first_name = excluded.student_first_name,
+                    student_last_name = excluded.student_last_name
+            """, (student_id, student_first_name, student_last_name))
+            conn.execute("""
+                INSERT INTO vehicles (plate, is_banned, student_id, reason, updated_at)
+                VALUES (?, 1, ?, ?, ?)
                 ON CONFLICT(plate) DO UPDATE SET
                     is_banned = 1,
                     reason = ?,
                     updated_at = ?
-            """, (plate, student_name, student_id, reason, now, reason, now))
+            """, (plate, student_id, reason, now, reason, now))
             conn.execute("""
                 INSERT INTO ban_events (plate, action, reason, timestamp)
                 VALUES (?, 'ban', ?, ?)
@@ -88,28 +108,63 @@ class CarParkDB:
             """, (plate, now))
         conn.close()
 
-    def add_vehicle(self, plate, student_name, student_id):
+    def add_vehicle(self, plate, student_id, student_first_name, student_last_name):
         plate = self._normalise(plate)
         now = self._now()
         conn = self._get_connection()
         with conn:
             conn.execute("""
-                INSERT INTO vehicles (plate, is_banned, student_name, student_id, updated_at)
-                VALUES (?, 0, ?, ?, ?)
-            """, (plate, student_name, student_id, now))
+                INSERT INTO students (student_id, student_first_name, student_last_name)
+                VALUES (?, ?, ?)
+                ON CONFLICT(student_id) DO UPDATE SET
+                    student_first_name = excluded.student_first_name,
+                    student_last_name = excluded.student_last_name
+            """, (student_id, student_first_name, student_last_name))
+            conn.execute("""
+                INSERT INTO vehicles (plate, is_banned, student_id, updated_at)
+                VALUES (?, 0, ?, ?)
+                ON CONFLICT(plate) DO UPDATE SET
+                    student_id = excluded.student_id,
+                    updated_at = excluded.updated_at
+            """, (plate, student_id, now))
+            conn.execute("""
+                INSERT INTO actions (plate, action, timestamp)
+                VALUES (?, 'Adding Vehicle', ?)
+            """, (plate, now))
+        conn.close()
+
+    def add_upload_action(self, plate):
+        plate = self._normalise(plate)
+        now = self._now()
+        conn = self._get_connection()
+        with conn:
+            conn.execute("""
+                INSERT INTO actions (plate, action, timestamp)
+                VALUES (?, 'Upload', ?)
+            """, (plate, now))
         conn.close()
 
     def get_details(self, plate):
         conn = self._get_connection()
         plate = self._normalise(plate)
-        row = conn.execute("SELECT * FROM vehicles WHERE plate = ?", (plate,)).fetchone()
+        row = conn.execute("""
+            SELECT *
+            FROM vehicles
+            LEFT JOIN students ON vehicles.student_id = students.student_id
+            WHERE vehicles.plate = ?
+        """, (plate,)).fetchone()
         conn.close()
         return dict(row) if row else None
 
     def get_vehicle_details(self):
         #gets all vehicles in the database, ordered by plates
         conn = self._get_connection()
-        rows = conn.execute("SELECT plate, is_banned, student_name, student_id, updated_at FROM vehicles ORDER BY plate").fetchall()
+        rows = conn.execute("""
+            SELECT vehicles.plate, vehicles.is_banned, vehicles.student_id, vehicles.updated_at, students.student_first_name, students.student_last_name
+            FROM vehicles
+            LEFT JOIN students ON vehicles.student_id = students.student_id
+            ORDER BY vehicles.plate
+        """).fetchall()
         conn.close()
         return [dict(r) for r in rows]
 
@@ -124,9 +179,14 @@ class CarParkDB:
     def recent_events(self, limit=50):
         #DB-wide history (every plate), most recent first - the history tab
         conn = self._get_connection()
-        rows = conn.execute(
-            "SELECT plate, action, reason, timestamp FROM ban_events ORDER BY timestamp DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
+        rows = conn.execute("""
+                            SELECT plate, action, timestamp
+                            FROM ban_events
+                            UNION ALL
+                            SELECT plate, action, timestamp
+                            FROM actions
+                            ORDER BY timestamp DESC
+                            LIMIT ?
+                        """, (limit,)).fetchall()
         conn.close()
         return [dict(r) for r in rows]

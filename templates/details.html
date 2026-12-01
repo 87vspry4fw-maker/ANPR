@@ -3,7 +3,8 @@
   <h1><span class="plate">{{ plate | format_plate }}</span></h1>
   <table>
   <tr><th>Banned?</th><td>{{ "Yes" if record.is_banned else "No" }}</td></tr>
-  <tr><th>Student Name</th><td>{{ record.student_name or "—" }}</td></tr>
+  <tr><th>Student First Name</th><td>{{ record.student_first_name or "—" }}</td></tr>
+  <tr><th>Student Last Name</th><td>{{ record.student_last_name or "—" }}</td></tr>
   <tr><th>Student ID</th><td>{{ record.student_id or "—" }}</td></tr>
   <tr><th>Reason</th><td>{{ record.reason or "—" }}</td></tr>
   <tr><th>Last Updated</th><td>{{ record.updated_at | format_time }}</td></tr>

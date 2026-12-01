@@ -2,12 +2,11 @@
 {% block content %}
   <h1>Recent event history</h1>
   <table>
-    <tr><th>Plate</th><th>Action</th><th>Reason</th><th>When</th></tr>
+    <tr><th>Plate</th><th>Action</th><th>When</th></tr>
     {% for e in events %}
       <tr>
         <td><a href="{{ url_for('details', plate=e.plate) }}">{{ e.plate | format_plate }}</a></td>
         <td>{{ e.action | capitalize }}</td>
-        <td>{{ e.reason or '' }}</td>
         <td>{{ e.timestamp | format_time }}</td>
       </tr>
     {% endfor %}
