@@ -11,7 +11,7 @@
     {% for v in vehicle %}
       <tr>
         <td><a href="{{ url_for('details', plate=v.plate) }}">{{ v.plate | format_plate }}</a></td>
-        <td>{{ v.student_name }}</td>
+        <td>{{ v.student_first_name }} {{ v.student_last_name }}</td>
         <td>{{ v.student_id }}</td>
         <td>{{ "Yes" if v.is_banned else "No" }}</td>
       </tr>

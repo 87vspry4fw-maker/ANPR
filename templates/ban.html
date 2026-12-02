@@ -5,10 +5,11 @@
     <p>Plate: <span class="plate">{{ plate }}</span></p>
 
     {% if known %}
-      <p>Student: {{ record.student_name }} (ID: {{ record.student_id }})
+      <p>Student: {{ record.student_first_name }} {{ record.student_last_name }} (ID: {{ record.student_id }})
          <br><small class="hint">This vehicle is in the system, only a reason is required.</small></p>
     {% else %}
-      <p>Student name: <input name="student_name" required></p>
+      <p>Student first name: <input name="student_first_name" required></p>
+      <p>Student last name: <input name="student_last_name" required></p>
       <p>Student ID: <input name="student_id" type="number" required></p>
     {% endif %}
 

@@ -12,8 +12,6 @@ from flask import ( Flask,
 
 from werkzeug.utils import secure_filename
 from werkzeug.security import check_password_hash
-from functools import wraps
-
 
 from prediction import PredictPlate
 from database import CarParkDB
@@ -33,14 +31,6 @@ Password_hash = "pbkdf2:sha256:1000000$mozSeLmAFHPr9Dp3$2f356340a657a8f0b911428b
 
 db = CarParkDB(str(BaseDir / "ANPR.db"))
 
-def login_required(view):
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not session.get("logged_in"):
-            return redirect(url_for("login"))
-        return view(*args, **kwargs)
-    return wrapped
-
 def _normalise(plate):
     return plate.replace(" ", "").upper()
 
@@ -57,9 +47,9 @@ def enforce_idle_timeout():
 @app.template_filter("format_plate")
 def format_plate(plate):
     plate = plate or ""
-    if len(plate) == 7:            # standard UK plate: AB12 CDE
+    if len(plate) == 7:            #Standard UK plate: AB12 CDE
         return plate[:4] + " " + plate[4:]
-    return plate                   # leave odd-length reads untouched
+    return plate                   #Leave odd-length reads untouched
 
 @app.template_filter("format_time")
 def format_time(value):
@@ -68,8 +58,8 @@ def format_time(value):
     try:
         dt = datetime.fromisoformat(value)
     except (ValueError, TypeError):
-        return value                      # if it's not a date, leave it alone
-    return dt.strftime("%d/%m/%Y, %H:%M")  # e.g. 22/06/2026, 17:30
+        return value                      #If it's not a date, leave it alone
+    return dt.strftime("%d/%m/%Y, %H:%M")  #Looks like: 22/06/2026, 17:30
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -90,13 +80,15 @@ def logout():
 
 
 @app.route("/")
-@login_required
 def index():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
     return render_template("index.html")
 
 @app.route("/predict", methods=["POST"])
-@login_required
 def predict():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
     file = request.files.get("image")
     if not file or file.filename == "":
         flash("Please choose an image first.")
@@ -131,19 +123,23 @@ def predict():
 
     os.remove(save_path)
 
+    db.add_upload_action(plate)
+
     return redirect(url_for("result", plate=plate))
 
 @app.route("/result")
-@login_required
 def result():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
     plate = _normalise(request.args.get("plate", ""))
     if not plate:
         return redirect(url_for("index"))
     return render_template("result.html", plate=plate, is_banned=db.is_banned(plate))
 
 @app.route("/details/<plate>")
-@login_required
 def details(plate):
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
     plate = _normalise(plate)
     record = db.get_details(plate)
     if not record:
@@ -152,12 +148,14 @@ def details(plate):
     return render_template("details.html", plate=plate, record=record, history=db.get_history(plate))
 
 @app.route("/ban/<plate>", methods=["GET", "POST"])
-@login_required
 def ban(plate):
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    
     plate = _normalise(plate)
     record = db.get_details(plate)
     # "known" = system already has this student's name and ID from a previous ban
-    known = bool(record and record["student_name"] and record["student_id"])
+    known = bool(record and record["student_first_name"] and record["student_last_name"] and record["student_id"])
 
     if request.method == "GET":
         return render_template("ban.html", plate=plate, record=record, known=known)
@@ -168,21 +166,24 @@ def ban(plate):
         if not reason:
             flash("A reason is required to ban a vehicle.")
             return redirect(url_for("ban", plate=plate))
-        db.ban(plate, reason)            # ON CONFLICT keeps the existing name/ID
+        db.ban(plate, reason, record["student_first_name"], record["student_last_name"], record["student_id"])            # ON CONFLICT keeps the existing name/ID
     else:
-        student_name = request.form.get("student_name", "").strip()
-        student_id = request.form.get("student_id", "").strip()
-        if not reason or not student_name or not student_id:
+        student_first_name = request.form.get("student_first_name", "").strip()
+        student_last_name = request.form.get("student_last_name", "").strip()
+        student_id = int(request.form.get("student_id", "").strip())
+        if not reason or not student_first_name or not student_last_name or not student_id:
             flash("All fields are required to ban a vehicle.")
             return redirect(url_for("ban", plate=plate))
-        db.ban(plate, reason, student_name, student_id)
+        db.ban(plate, reason, student_first_name, student_last_name, student_id)
 
     flash(f"{plate} has been banned.")
     return redirect(url_for("details", plate=plate))
 
 @app.route("/unban/<plate>", methods=["POST"])
-@login_required
 def unban(plate):
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    
     plate = _normalise(plate)
     if not db.get_details(plate):
         flash(f"No record found for plate '{plate}'.")
@@ -192,40 +193,46 @@ def unban(plate):
     return redirect(url_for("details", plate=plate))
 
 @app.route("/history")
-@login_required
 def history():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    
     return render_template("history.html", events=db.recent_events(limit=50))
 
 
 @app.route("/vehicles")
-@login_required
-def vehicles():    
+def vehicles():   
+    if not session.get("logged_in"):
+        return redirect(url_for("login")) 
+    
     return render_template("vehicles.html", vehicle=db.get_vehicle_details())
 
 @app.route("/add_vehicle", methods=["GET", "POST"])
-@login_required
 def add_vehicle():
-
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    
     if request.method == "GET":
         return render_template("add_vehicle.html")
 
     plate = request.form.get("plate", "").strip()
-    student_name = request.form.get("student_name", "").strip()
-    student_id = request.form.get("student_id", "").strip()
+    student_first_name = request.form.get("student_first_name", "").strip()
+    student_last_name = request.form.get("student_last_name", "").strip()
+    student_id = int(request.form.get("student_id", "").strip())
 
-    if not plate or not student_name or not student_id:
+    if not plate or not student_first_name or not student_last_name or not student_id:
         flash("All fields are required to add a vehicle.")
         return redirect(url_for("add_vehicle"))
 
     plate = _normalise(plate)
     record = db.get_details(plate)
-    known = bool(record and record["plate"] and record["student_name"] and record["student_id"])
+    known = bool(record and record["plate"] and record["student_first_name"] and record["student_last_name"] and record["student_id"])
 
     if known:
         flash(f"Vehicle with plate '{plate}' already exists in the system.")
         return redirect(url_for("vehicles"))
 
-    db.add_vehicle(plate, student_name, student_id)
+    db.add_vehicle(plate,  student_id, student_first_name, student_last_name)
     flash(f"Vehicle added: {plate}")
     return redirect(url_for("vehicles"))
 
