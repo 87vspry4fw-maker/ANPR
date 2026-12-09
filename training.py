@@ -1,11 +1,13 @@
 import model
-import data
+from data import FolderAndExtras
+
+datas = FolderAndExtras()
 
 import torch
 from torch.utils.data import DataLoader, Subset
 from torchvision.datasets import ImageFolder
 
-BuildTransform = data.BuildTransform
+BuildTransform = datas.BuildTransform
 
 Device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
 
@@ -24,7 +26,7 @@ TrainLoader = DataLoader(TrainDataSet, batch_size=64, shuffle=True, num_workers=
 ValLoader = DataLoader(ValDataSet, batch_size=64, shuffle=False, num_workers=0)
 
 Model = model.CharCNN(NumClasses=len(TrainFull.classes)).to(Device)
-Optim = torch.optim.Adam(Model.parameters(), lr=1e-3)
+Optim = torch.optim.Adam(Model.parameters(), lr=0.001)
 LossFN = torch.nn.CrossEntropyLoss()
 
 for Epoch in range(50):

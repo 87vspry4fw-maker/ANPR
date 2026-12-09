@@ -33,7 +33,7 @@ body {
   line-height: 1.5;
 }
 
-/* Top navigation bar */
+/* Top menu bar */
 nav {
   display: flex;
   gap: 1rem;
@@ -53,7 +53,7 @@ nav a {
 }
 nav a:hover { background: var(--bg); color: var(--brand); }
 
-/* Cards wrap each page's content */
+/* Cards frame each page's content */
 .card {
   background: var(--card);
   padding: 1.5rem;
@@ -93,12 +93,12 @@ form p { margin: .25rem 0; }
 
 /* The number-plate box */
 .plate {
-  font-family: "Charles Wright", monospace;   /* monospace = fallback if the font fails to load */
+  font-family: "Charles Wright", monospace;   /* monospace is incase the website can't handle my fancy font */
   letter-spacing: 1px;
   word-spacing: 6px;
 }
 
-/* Status banner (banned / not banned) */
+/* Status banner thing (banned/not banned) */
 .badge {
   padding: .6rem .9rem;
   border-radius: 8px;

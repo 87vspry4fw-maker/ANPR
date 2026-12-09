@@ -16,9 +16,7 @@
   {% else %}
   <div class="badge ok">This vehicle is not banned.</div>
   <div class="actions">
-    <a class="btn btn-danger" href="{{ url_for('ban', plate=plate) }}">
-      Ban this vehicle
-    </a>
+    <a class="btn btn-danger" href="{{ url_for('ban', plate=plate) }}">Ban this vehicle</a>
   </div>
 {% endif %}
 {% endblock %}

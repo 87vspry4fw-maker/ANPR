@@ -6,9 +6,12 @@ import torch
 from PIL import Image
 
 from model import CharCNN
-from data import BuildTransform
-from segmentationV2 import SegmentV2
+from data import FolderAndExtras
+from segmentationV2 import RealPlatesSegmentation
 from plateFormat import ConstrainedIndex, DigitPositions
+
+datas = FolderAndExtras()
+Segment = RealPlatesSegmentation()
 
 ScriptDir = Path(__file__).resolve().parent
 Weights = ScriptDir / "CharCNNWeights.pt"
@@ -24,22 +27,22 @@ Model = CharCNN(NumClasses=len(Classes)).to(Device)
 Model.load_state_dict(torch.load(Weights, map_location=Device))
 Model.eval()
 
-Transform = BuildTransform(Training=False)
+Transform = datas.BuildTransform(Training=False)
 
 
 def PredictPlate(ImagePath):
-    Crops = SegmentV2(str(ImagePath), HasBand=False)    # real photos: no GB band to cut
+    Crops = Segment.SegmentV2(str(ImagePath), HasBand=False)    #Real photos so there's no GB band to cut
     if not Crops:
         print("No characters found. Is the image cropped to just the plate (no GB band)?")
         return "", []
 
-    UseFormat = len(Crops) == 7   # the LL DD LLL rule only applies to standard 7-char plates
+    UseFormat = len(Crops) == 7   #The LL DD LLL rule only applies to standard 7-char plates
     RawChars, FinalChars, Confs = [], [], []
     with torch.no_grad():
         for i, Crop in enumerate(Crops):
-            # .convert("RGB") matches how ImageFolder loaded crops during training
-            x = Transform(Image.fromarray(Crop).convert("RGB")).unsqueeze(0).to(Device)  # [1,1,64,64]
-            Logits = Model(x)[0].cpu()                  # [num_classes]
+            #.convert("RGB") matches how the ImageFolder loaded crops during training
+            x = Transform(Image.fromarray(Crop).convert("RGB")).unsqueeze(0).to(Device)  #[1,1,64,64]
+            Logits = Model(x)[0].cpu()                  #[num_classes]
             Probabilities = torch.softmax(Logits, dim=0)
             RawChars.append(Classes[int(Logits.argmax())])
 

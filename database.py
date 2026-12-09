@@ -21,7 +21,7 @@ class CarParkDB:
         conn.execute("PRAGMA foreign_keys = ON")
         return conn
 
-    #Databases
+    #Database tables
     def init_DB(self):
         conn = self._get_connection()
         with conn:
@@ -90,7 +90,7 @@ class CarParkDB:
                     student_id = excluded.student_id,
                     reason = excluded.reason,
                     updated_at = excluded.updated_at
-            """, (plate, student_id, reason, now, reason, now))
+            """, (plate, student_id, reason, now))
             conn.execute("""
                 INSERT INTO ban_events (plate, action, reason, timestamp)
                 VALUES (?, 'ban', ?, ?)
@@ -181,8 +181,9 @@ class CarParkDB:
         conn.close()
         return [dict(r) for r in rows]
 
-    def get_history(self, plate):
+    def get_vehicle_history(self, plate):
         #kind of realising now I mislabelled this, would be history for a specific plate
+        #changed now for a specific plate - its a little tricky to see my vision sorry
         conn = self._get_connection()
         plate = self._normalise(plate)
         rows = conn.execute("SELECT action, reason, timestamp FROM ban_events WHERE plate = ? ORDER BY timestamp DESC", (plate,)).fetchall()
