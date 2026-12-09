@@ -145,7 +145,7 @@ def details(plate):
     if not record:
         flash(f"No record found for plate '{plate}'.")
         return redirect(url_for("index"))
-    return render_template("details.html", plate=plate, record=record, history=db.get_history(plate))
+    return render_template("details.html", plate=plate, record=record, history=db.get_vehicle_history(plate))
 
 @app.route("/ban/<plate>", methods=["GET", "POST"])
 def ban(plate):
@@ -154,7 +154,7 @@ def ban(plate):
     
     plate = _normalise(plate)
     record = db.get_details(plate)
-    # "known" = system already has this student's name and ID from a previous ban
+    #"known" = system already has this student's name and ID from a previous ban
     known = bool(record and record["student_first_name"] and record["student_last_name"] and record["student_id"])
 
     if request.method == "GET":
@@ -166,7 +166,7 @@ def ban(plate):
         if not reason:
             flash("A reason is required to ban a vehicle.")
             return redirect(url_for("ban", plate=plate))
-        db.ban(plate, reason, record["student_first_name"], record["student_last_name"], record["student_id"])            # ON CONFLICT keeps the existing name/ID
+        db.ban(plate, reason, record["student_first_name"], record["student_last_name"], record["student_id"])            #ON CONFLICT keeps the existing name/ID
     else:
         student_first_name = request.form.get("student_first_name", "").strip()
         student_last_name = request.form.get("student_last_name", "").strip()
