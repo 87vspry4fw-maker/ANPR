@@ -26,12 +26,12 @@ class CarParkDB:
         conn = self._get_connection()
         with conn:
             conn.execute("""
-                            CREATE TABLE IF NOT EXISTS students (
-                                student_id INTEGER PRIMARY KEY,
-                                student_first_name TEXT NOT NULL,
-                                student_last_name TEXT NOT NULL
-                            )
-                        """)
+                CREATE TABLE IF NOT EXISTS students (
+                    student_id INTEGER PRIMARY KEY,
+                    student_first_name TEXT NOT NULL,
+                    student_last_name TEXT NOT NULL
+                )
+            """)
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS vehicles (
                     plate TEXT PRIMARY KEY,
@@ -191,16 +191,16 @@ class CarParkDB:
         return [dict(r) for r in rows]
 
     def recent_events(self, limit=50):
-        #DB-wide history (every plate), most recent first - the history tab
+        #DB-wide history (every plate), most recent first, basically the history tab
         conn = self._get_connection()
         rows = conn.execute("""
-                            SELECT plate, action, timestamp
-                            FROM ban_events
-                            UNION ALL
-                            SELECT plate, action, timestamp
-                            FROM actions
-                            ORDER BY timestamp DESC
-                            LIMIT ?
-                        """, (limit,)).fetchall()
+            SELECT plate, action, timestamp
+            FROM ban_events
+            UNION ALL
+            SELECT plate, action, timestamp
+            FROM actions
+            ORDER BY timestamp DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
         conn.close()
         return [dict(r) for r in rows]
